@@ -1,4 +1,4 @@
-# Kampüs Etkinlikleri · Sprint 8
+# Kampüs Etkinlikleri · Sprint 10
 
 Ahmet Mert Bayraktar · 2321032070
 
@@ -6,9 +6,9 @@ Ahmet Mert Bayraktar · 2321032070
 
 React, TypeScript ve Vite uygulaması `frontend/` klasöründedir. Sprint 6 kapsamında React Router ile 10 route, ortak EventsContext, etkinlik yönetimi ve form doğrulama tamamlanmıştır.
 
-## Sprint 8 · MongoDB ve Mongoose
+## Sprint 10 · Kayıt, giriş ve JWT
 
-`backend/` altındaki Express API, etkinlikleri Mongoose ile MongoDB'nin `events` koleksiyonunda saklar. Şema başlık, kategori ve tarih alanlarını zorunlu tutar. Etkinlik yanıtlarında MongoDB `_id` değeri ile `createdAt` ve `updatedAt` zaman damgaları bulunur. POST ile eklenen kayıtlar sunucu yeniden başlatıldığında korunur.
+`backend/` altındaki Express API kayıt ve JWT ile giriş sağlar. Kullanıcılar kendi etkinliklerini düzenleyebilir ve silebilir. Etkinlik listeleme, arama, filtreleme ve detay rotaları herkese açıktır.
 
 ### Backend kurulumu
 
@@ -20,9 +20,10 @@ npm install
 cp -n .env.example .env
 ```
 
-`backend/.env` içindeki `MONGODB_URI` değerini Atlas bağlantı adresinle güncelle. Ödev veritabanı için adresin veritabanı yolu `/kampus` olmalıdır. Yerel MongoDB kullanıyorsan `.env.example` içindeki örnek adresi kullanabilirsin. Gerçek bağlantı bilgilerini Git’in yok saydığı `.env` dosyasında tut.
+`backend/.env` içindeki `JWT_SECRET` alanına rastgele bir değer yaz ve `MONGODB_URI` değerini geliştirme veritabanına göre ayarla. Yerel MongoDB için örnek adresi kullanabilirsin. [Backend kurulum kılavuzunda](backend/README.md#kurulum) anahtar üretme komutu yer alır.
 
 ```sh
+npm run seed
 npm run dev
 ```
 
@@ -30,20 +31,25 @@ API varsayılan olarak `http://localhost:3000` adresinde çalışır.
 
 ### Seed ve Postman kontrolü
 
-Örnek verilerle başlamak için test veritabanına bağlıyken `backend/` klasöründe `npm run seed` çalıştır. **Seed, hedef veritabanındaki etkinlikleri silip altı örnek kayıt ekler.** İkinci çalıştırmada da toplam altı kayıt kalır.
+**Seed, hedef veritabanındaki etkinlikleri ve kullanıcıları siler.** Ayrı bir test veritabanı kullan. Seed, bir örnek kullanıcı ve o kullanıcıya ait altı etkinlik ekler.
 
-Postman’de [Kampüs API koleksiyonunu](backend/requests/kampus-api.json) içe aktar ve istekleri tablodaki sırayla gönder. Liste isteği, detay isteğinde kullanılacak `_id` değerini otomatik ayarlar.
+Kayıt, giriş, JWT, sahiplik ve Sprint 9 okuma sorgularını Postman’de **Run collection** ile veya Newman’la çalıştırabilirsin. [Sprint 10 koleksiyonu](backend/requests/kampus-api.json)
 
-| İstek | Beklenen sonuç |
+| İstek | API sözleşmesi |
 | --- | --- |
-| `GET /health` | 200, öğrenci numarası `2321032070` |
-| `GET /events` | 200, seed’in hemen ardından 6 etkinlik |
-| `GET /events/:id` | 200, listeden alınan `_id` ile etkinlik detayı |
-| `GET /events/yok` | 404. Biçimi geçerli olup bulunamayan bir `_id` de 404 döner. |
-| `POST /events` · Geçerli gövde | 201, yeni etkinlik ve MongoDB `_id` değeri |
-| `POST /events` · Yalnızca başlık | 400. Bu isteğin ardından `GET /health` 200 dönmeye devam eder. |
+| `GET /health` | 200, öğrenci numarası ve sunucu zamanı |
+| `POST /auth/register` | 201, herkese açık kullanıcı alanları |
+| `POST /auth/login` | 200, `{token, user}` |
+| `GET /auth/me` | 200, Bearer token sahibinin bilgileri |
+| `GET /events` | 200, tarih sıralı liste |
+| `GET /events?search=atölye&category=Atölye` | 200, başlık araması ve kategori filtresi |
+| `GET /events/upcoming` | 200, UTC ile bugünden itibaren tarih ve saat sıralı liste |
+| `GET /events/:id` | 200, etkinlik detayı veya 404 |
+| `POST /events` | 201, Bearer token sahibine ait yeni etkinlik |
+| `PATCH /events/:id` | 200, etkinlik sahibi için güncelleme |
+| `DELETE /events/:id` | 204, etkinlik sahibi için silme |
 
-Kalıcılığı kontrol etmek için başarılı POST yanıtındaki `_id` değerini al. Backend’i yeniden başlat ve aynı kimlikle detay isteğinin 200 döndüğünü doğrula. Otomatik testler `backend/` klasöründe `npm test` ile çalışır. Kurulum ayrıntıları ve API sözleşmesi [backend README](backend/README.md) dosyasında.
+Etkinlik tarihleri `GG-AA-YYYY` biçimindedir. API yanıt kodları, otomatik testler ve Newman komutu için [backend README](backend/README.md).
 
 ## Frontend kurulumu
 
@@ -80,6 +86,6 @@ Etkinlik formu: ad en az 3 karakter, kategori seçili, tarih/saat/yer dolu, kont
 
 Root Directory: `frontend`, Framework Preset: `Vite`, Build Command: `npm run build`, Output Directory: `dist`. `frontend/vercel.json` alt adreslerin doğrudan açılması ve yenilenmesi için SPA yönlendirmesini içerir.
 
-Vercel’de yayımlanan frontend, etkinlik listesini kendi başlangıç verisinden oluşturur. Sprint 8’in MongoDB ve Postman kontrolleri yerel backend adresinde yapılır.
+Vercel’de yayımlanan frontend, etkinlik listesini kendi başlangıç verisinden oluşturur. Sprint 10 kapsamındaki MongoDB ve Postman kontrolleri yerel backend adresinde yapılır.
 
 Önceki sprintler `sprint1/`, `sprint2/` ve `sprint3/` klasörlerinde korunmuştur. Güncel dosya yapısı için [frontend README](frontend/README.md).

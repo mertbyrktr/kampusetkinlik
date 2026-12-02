@@ -1,8 +1,8 @@
-# Kampüs Etkinlikleri API · Sprint 8
+# Kampüs Etkinlikleri API · Sprint 10
 
 Ahmet Mert Bayraktar · **2321032070**
 
-Express API etkinlikleri MongoDB'nin `events` koleksiyonunda saklar. Sunucu yeniden başlatıldığında POST ile eklenen kayıtlar korunur.
+Express API kullanıcıları ve etkinlikleri MongoDB’de saklar. Kayıt sırasında parola bcrypt ile hash’lenir. Giriş, etkinlik yazma işlemlerinde kullanılacak bir JWT verir.
 
 ## Kurulum
 
@@ -14,7 +14,13 @@ npm install
 cp -n .env.example .env
 ```
 
-`backend/.env` içindeki `MONGODB_URI` değerini kendi Atlas bağlantı adresinle değiştir ve adresin veritabanı yoluna `/kampus` ekle. Yerel MongoDB kullanıyorsan `.env.example` dosyasındaki örnek adresi kullanabilirsin. `.env` Git tarafından yok sayılır.
+Yerel MongoDB için örnek `MONGODB_URI` değerini kullanabilirsin. Atlas kullanıyorsan kendi bağlantı adresini ve veritabanı yolunu `backend/.env` dosyasına yaz. JWT anahtarını üretmek için aşağıdaki komutu çalıştır ve çıktıyı `.env` dosyasında `JWT_SECRET` olarak ayarla. `.env` Git tarafından yok sayılır.
+
+```sh
+node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"
+```
+
+Sunucu, `JWT_SECRET` boşsa veya örnek değerle bırakılmışsa başlamaz. `JWT_EXPIRES_IN` varsayılan olarak `1h` değerini kullanır.
 
 İlk kurulumda örnek veriyi yükle, ardından sunucuyu başlat:
 
@@ -23,7 +29,7 @@ npm run seed
 npm run dev
 ```
 
-**Seed, hedef veritabanındaki mevcut etkinlikleri silip altı örnek etkinlik yükler.** İkinci çalıştırmada da altı kayıt kalır. Normal sunucu başlangıcı seed çalıştırmaz.
+**Seed, hedef veritabanındaki etkinlikleri ve kullanıcıları silip bir örnek kullanıcı ve ona ait altı örnek etkinlik yükler.** Şemayı denemek için ayrı bir geliştirme veya test veritabanı kullan. Normal sunucu başlangıcı seed çalıştırmaz.
 
 API varsayılan olarak `http://localhost:3000` adresinde çalışır. `PORT` değeri `.env` üzerinden ayarlanabilir. Dosya izleme olmadan başlatmak için `npm start` kullan.
 
@@ -32,11 +38,20 @@ API varsayılan olarak `http://localhost:3000` adresinde çalışır. `PORT` de�
 | Yöntem | Adres | Beklenen yanıt |
 | --- | --- | --- |
 | GET | `/health` | 200, `status`, ISO zaman ve `student: "2321032070"` |
+| POST | `/auth/register` | `name`, `email`, `password` ile kayıt. 201 ve `{_id, name, email}`. Eksik alan ve geçersiz parola 400, tekrar eden e-posta 409 |
+| POST | `/auth/login` | `email`, `password` ile giriş. 200 ve `{token, user}`. Yanlış parola ve kayıtlı olmayan e-posta için aynı 401 mesajı |
+| GET | `/auth/me` | Geçerli Bearer token ile 200 ve `{_id, name, email}`. Eksik veya geçersiz token için 401 |
 | GET | `/events` | 200, tarihe göre artan sırada etkinlik dizisi |
+| GET | `/events?search=atölye&category=Atölye` | 200, başlıkta harf büyüklüğünden bağımsız arama ve tam kategori eşleşmesi. İki filtre ayrı ayrı da kullanılabilir |
+| GET | `/events/upcoming` | 200, UTC ile bugün ve sonrasındaki etkinlikler, önce tarihe sonra saate göre artan sırada |
 | GET | `/events/:id` | 200, etkinlik. Geçersiz ve bulunamayan `_id` için 404 |
-| POST | `/events` | 201, MongoDB `_id` ve zaman damgalarıyla yeni etkinlik. Doğrulama hatasında 400 |
+| POST | `/events` | 201, sahibi giriş yapan kullanıcı olan yeni etkinlik. Doğrulama hatası 400, geçersiz veya eksik token 401 |
+| PATCH | `/events/:id` | Sahibi için 200. Geçersiz gövde veya korunan alan 400, geçersiz veya eksik token 401, başka kullanıcı 403, bulunamayan etkinlik 404 |
+| DELETE | `/events/:id` | Sahibi için 204 ve boş gövde. Geçersiz veya eksik token 401, başka kullanıcı 403, bulunamayan etkinlik 404 |
 
-Listeyi kategoriye göre filtrelemek için `/events?category=At%C3%B6lye` kullan. Eşleşme yoksa yanıt boş dizidir. Her kayıtta `_id`, `createdAt` ve `updatedAt` bulunur.
+Etkinlik GET istekleri herkese açıktır. POST, PATCH ve DELETE isteklerinde `Authorization: Bearer <token>` gönder. POST, `owner` alanını JWT’deki kullanıcı kimliğinden alır. PATCH sadece gönderilen alanları günceller ve `owner`, `_id`, `createdAt`, `updatedAt` ile `__v` alanlarını korur. Sprint 9’dan kalan sahipsiz kayıtlar okunabilir ve yazma denemesinde 403 döner.
+
+Etkinlik tarihi API’de `GG-AA-YYYY` biçimindedir ve MongoDB’de Date olarak saklanır.
 
 POST gövdesi örneği:
 
@@ -45,7 +60,7 @@ POST gövdesi örneği:
   "title": "Git Atölyesi",
   "category": "Atölye",
   "capacity": 30,
-  "date": "2026-12-01",
+  "date": "01-12-2026",
   "time": "14:00",
   "location": "Bilgisayar Laboratuvarı 1",
   "description": "Git ve GitHub ile ilk adımlar."
@@ -58,6 +73,8 @@ POST gövdesi örneği:
 
 Yerel MongoDB çalışırken `npm test` komutunu kullan. MongoDB farklı bir yerel porttaysa örneğin `MONGODB_TEST_URI=mongodb://127.0.0.1:27018 npm test` komutunu çalıştır. Testler kendi geçici veritabanlarını oluşturup temizler.
 
-Postman'de [Kampüs API koleksiyonunu](requests/kampus-api.json) içe aktar. Test veritabanında seed çalıştırdıktan sonra altı isteği sırayla çalıştır. Liste isteği, ilk etkinliğin `_id` değerini detay isteğine aktarır. Son POST isteğinden sonra `/health` yine 200 dönmelidir.
+Postman’de [Sprint 10 koleksiyonunu](requests/kampus-api.json) içe aktar. Seed yüklenmiş test veritabanında API çalışırken **Run collection** ile 37 isteği sırayla çalıştır. Koleksiyon her çalıştırmada iki ayrı kullanıcı açar, JWT’leri değişkenlerde tutar ve oluşturduğu etkinliği siler. Newman komutunu `backend/` içinde çalıştır.
 
-Kalıcılığı elle kontrol etmek için 201 dönen POST yanıtındaki `_id` değerini al, API'yi yeniden başlat ve aynı kimlikle detay isteği yap. Seed sonrası altı kayıtla başladıysan listede artık yedi kayıt görünür.
+```sh
+npx newman run requests/kampus-api.json
+```
