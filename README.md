@@ -1,4 +1,4 @@
-# Kampüs Etkinlikleri · Sprint 10
+# Kampüs Etkinlikleri · Sprint 11
 
 Ahmet Mert Bayraktar · 2321032070
 
@@ -76,16 +76,29 @@ npm run dev
 | `/forgot-password` | ForgotPasswordPage — Şifre yenileme formu |
 | `*` | NotFoundPage — Bilinmeyen adres veya etkinlik |
 
-## Frontend davranışı
+## Sprint 11 · Frontend ve API bağlantısı
 
-Etkinlikler EventsContext içinde tutulur. Ekleme, güncelleme ve silme sonuçları ana sayfa, liste, detay ve yönetimde ortaktır. Sayfa yenilenince başlangıç verisi geri gelir. Yönetim herkese açıktır. Giriş, kayıt ve şifre yenileme formları yalnızca doğrulama ve demo mesajı gösterir; sunucuya veri göndermez.
+Tüm frontend istekleri `src/api/client.ts` içindeki ortak Axios istemcisinden geçer. API adresi yalnızca `VITE_API_BASE_URL` ile ayarlanır; Bearer token istek interceptor’ında eklenir. `src/data` kaldırılmıştır.
 
-Etkinlik formu: ad en az 3 karakter, kategori seçili, tarih/saat/yer dolu, kontenjan 1–1000 arası tam sayı, açıklama en az 10 karakter. Giriş: e-postada @, şifre en az 6 karakter. Kayıt ayrıca en az 3 karakterlik ad soyad ve eşleşen şifreler ister. Şifre yenilemede e-postada @ aranır.
+Frontend'i başlatmadan önce `cd frontend` ve `cp -n .env.example .env` çalıştır. `VITE_API_BASE_URL` backend adresi olmalı. Backend `.env` dosyasında `CORS_ORIGIN` frontend adresiyle harfi harfine eşleşmelidir (yerelde `http://localhost:5173`). İki sunucuyu da çalıştır. `.env` dosyaları repoya eklenmez.
+
+- Liste ve detay API’den gelir; yükleniyor, hata, boş ve bulunamadı mesajları vardır.
+- Ana sayfa `/events/upcoming` kullanır. Arama ve kategori `/events` sorgu parametreleriyle backend’de uygulanır.
+- Kayıt gerçek kullanıcı oluşturur; ardından giriş sayfası açılır. Aynı e-posta ve yanlış şifre hataları formda gösterilir.
+- Giriş token’ı localStorage’a kaydedilir; yenilemede `/auth/me` oturumu doğrular. Menüde ad ve Çıkış görünür. Çıkış token’ı siler.
+- Yönetim, ekleme ve düzenleme giriş gerektirir. Düzenle/Sil yalnızca sahibine görünür; doğrudan düzenleme adresinde de sahiplik denetlenir.
+- Ekleme, güncelleme ve silme önce API’yi bekler, ardından ortak listeyi günceller. Formlar istek sırasında kilitlenir; aynı anda çift gönderim önlenir.
+- API tarihleri `GG-AA-YYYY`, tarih kutuları `YYYY-AA-GG` kullanır; dönüşüm servis ve düzenleme formunda yapılır.
+- Backend CORS yalnızca `CORS_ORIGIN` ile eşleşen tarayıcı origin’ine izin verir.
+
+Kontrol: `frontend` içinde `npm install`, `npm run build`, `npm run lint`; ayrı test MongoDB’si çalışırken `backend` içinde `npm test`. Sprint 11 geliştirme ortamında ağ ve port kısıtları nedeniyle canlı entegrasyon testleri tamamlanamamıştır.
+
+Şifre yenileme sayfası önceki sprintin demosudur; backend şifre yenileme endpoint’i sağlamaz.
 
 ## Vercel
 
 Root Directory: `frontend`, Framework Preset: `Vite`, Build Command: `npm run build`, Output Directory: `dist`. `frontend/vercel.json` alt adreslerin doğrudan açılması ve yenilenmesi için SPA yönlendirmesini içerir.
 
-Vercel’de yayımlanan frontend, etkinlik listesini kendi başlangıç verisinden oluşturur. Sprint 10 kapsamındaki MongoDB ve Postman kontrolleri yerel backend adresinde yapılır.
+Vercel ortamına `VITE_API_BASE_URL` eklenmeli; backend’in `CORS_ORIGIN` değeri yayımlanan frontend adresi olmalıdır. Sprint 11 teslimi GitHub kaynak kodudur; canlı kullanım için erişilebilir backend gerekir.
 
 Önceki sprintler `sprint1/`, `sprint2/` ve `sprint3/` klasörlerinde korunmuştur. Güncel dosya yapısı için [frontend README](frontend/README.md).

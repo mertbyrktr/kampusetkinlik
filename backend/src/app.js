@@ -4,7 +4,11 @@ import authRoutes from './routes/auth-routes.js';
 import eventRoutes from './routes/event-routes.js';
 
 const app = express();
-app.use(cors());
+app.use(cors({
+  origin(origin, callback) {
+    callback(null, !!process.env.CORS_ORIGIN && origin === process.env.CORS_ORIGIN);
+  },
+}));
 
 app.get('/health', (req, res) => {
   res.json({ status: 'ok', time: new Date().toISOString(), student: '2321032070' });

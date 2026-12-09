@@ -432,3 +432,7 @@ footer {
     grid-template-columns: 1fr;
   }
 }
+
+nav { align-items: center; color: var(--renk-zemin); }
+nav button { min-height: auto; padding: 0.25rem 0.75rem; border: 1px solid currentColor; }
+button:disabled { opacity: 0.6; cursor: wait; }

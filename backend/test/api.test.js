@@ -15,6 +15,7 @@ let base;
 let owner;
 let ownerToken;
 before(async () => {
+  process.env.CORS_ORIGIN = 'http://localhost:5173';
   process.env.JWT_SECRET = randomBytes(32).toString('hex');
   process.env.JWT_EXPIRES_IN = '1h';
   await mongoose.connect(process.env.MONGODB_TEST_URI || 'mongodb://127.0.0.1:27017', {
@@ -159,11 +160,24 @@ test('unknown routes and malformed JSON keep consistent JSON errors', async () =
 
 test('CORS permits frontend requests and preflight', async () => {
   const response = await fetch(base + '/health', { headers: { Origin: 'http://localhost:5173' } });
-  assert.equal(response.headers.get('access-control-allow-origin'), '*');
+  assert.equal(response.headers.get('access-control-allow-origin'), process.env.CORS_ORIGIN);
   const preflight = await fetch(base + '/events', { method: 'OPTIONS', headers: { Origin: 'http://localhost:5173', 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'authorization,content-type' } });
   assert.equal(preflight.status, 204);
   assert.match(preflight.headers.get('access-control-allow-methods'), /POST/);
   assert.match(preflight.headers.get('access-control-allow-headers'), /authorization/);
+});
+
+test('CORS rejects other origins and is closed when unconfigured', async () => {
+  for (const Origin of ['https://untrusted.example', 'http://localhost:5174', 'http://127.0.0.1:5173']) {
+    const response = await fetch(base + '/health', { headers: { Origin } });
+    assert.equal(response.headers.get('access-control-allow-origin'), null);
+  }
+  const configured = process.env.CORS_ORIGIN;
+  delete process.env.CORS_ORIGIN;
+  try {
+    const response = await fetch(base + '/health', { headers: { Origin: configured } });
+    assert.equal(response.headers.get('access-control-allow-origin'), null);
+  } finally { process.env.CORS_ORIGIN = configured; }
 });
 
 test('PATCH trims the title in both the response and the stored event', async () => {

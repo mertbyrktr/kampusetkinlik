@@ -13,8 +13,8 @@ export default function AddEventPage() {
   return (
     <>
       <h2>Etkinlik Ekle</h2>
-      <EventForm initialData={emptyForm} submitText="Kaydet" onSubmit={(data) => {
-        addEvent(data)
+      <EventForm initialData={emptyForm} submitText="Kaydet" onSubmit={async (data) => {
+        await addEvent(data)
         navigate('/admin')
       }} />
     </>

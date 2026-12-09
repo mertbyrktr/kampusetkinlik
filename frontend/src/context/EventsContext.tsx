@@ -1,55 +1,63 @@
-import { createContext, useContext, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { events as initialEvents } from '../data/events'
-import type { CampusEvent, Category, EventFormData } from '../types/campus-event'
-
+import * as eventService from '../api/event-service'
+import type { EventQuery } from '../api/event-service'
+import { errorMessage } from '../api/client'
+import type { CampusEvent, EventFormData } from '../types/campus-event'
 interface EventsContextValue {
   events: CampusEvent[]
-  addEvent: (data: EventFormData) => void
-  updateEvent: (id: string, data: EventFormData) => void
-  deleteEvent: (id: string) => void
+  loading: boolean
+  error: string
+  loadEvents: (query?: EventQuery) => void
+  revision: number
+  addEvent: (data: EventFormData) => Promise<void>
+  updateEvent: (id: string, data: EventFormData) => Promise<void>
+  deleteEvent: (id: string) => Promise<void>
 }
-
 const EventsContext = createContext<EventsContextValue | null>(null)
-
-function toEvent(id: string, data: EventFormData): CampusEvent {
-  return {
-    ...data,
-    id,
-    title: data.title.trim(),
-    category: data.category as Category,
-    capacity: Number(data.capacity),
-    location: data.location.trim(),
-    description: data.description.trim(),
-  }
-}
-
 export function EventsProvider({ children }: { children: ReactNode }) {
-  const [events, setEvents] = useState<CampusEvent[]>(initialEvents)
-
-  function addEvent(data: EventFormData) {
-    const event = toEvent(`event-${crypto.randomUUID()}`, data)
+  const [events, setEvents] = useState<CampusEvent[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [revision, setRevision] = useState(0)
+  const pending = useRef<AbortController | null>(null)
+  const loadEvents = useCallback((query: EventQuery = {}) => {
+    pending.current?.abort()
+    const controller = new AbortController()
+    pending.current = controller
+    setLoading(true)
+    setError('')
+    eventService.getEvents(query, controller.signal).then((data) => {
+      if (!controller.signal.aborted) setEvents(data)
+    }).catch((err: unknown) => {
+      if (!controller.signal.aborted) setError(errorMessage(err))
+    }).finally(() => { if (!controller.signal.aborted) setLoading(false) })
+  }, [])
+  useEffect(() => { loadEvents(); return () => pending.current?.abort() }, [loadEvents])
+  function cancelRead() { pending.current?.abort(); setLoading(false); setError('') }
+  async function addEvent(data: EventFormData) {
+    const event = await eventService.createEvent(data)
+    cancelRead()
     setEvents((current) => [...current, event])
+    setRevision((value) => value + 1)
   }
-
-  function updateEvent(id: string, data: EventFormData) {
-    setEvents((current) => current.map((event) => event.id === id ? toEvent(id, data) : event))
+  async function updateEvent(id: string, data: EventFormData) {
+    const event = await eventService.updateEvent(id, data)
+    cancelRead()
+    setEvents((current) => current.map((item) => item._id === id ? event : item))
+    setRevision((value) => value + 1)
   }
-
-  function deleteEvent(id: string) {
-    setEvents((current) => current.filter((event) => event.id !== id))
+  async function deleteEvent(id: string) {
+    await eventService.deleteEvent(id)
+    cancelRead()
+    setEvents((current) => current.filter((event) => event._id !== id))
+    setRevision((value) => value + 1)
   }
-
-  return (
-    <EventsContext.Provider value={{ events, addEvent, updateEvent, deleteEvent }}>
-      {children}
-    </EventsContext.Provider>
-  )
+  return <EventsContext.Provider value={{ events, loading, error, loadEvents, revision, addEvent, updateEvent, deleteEvent }}>{children}</EventsContext.Provider>
 }
-
 // oxlint-disable-next-line react/only-export-components
 export function useEvents() {
   const value = useContext(EventsContext)
-  if (value === null) throw new Error('EventsProvider bulunamadı.')
+  if (!value) throw new Error('EventsProvider bulunamadı.')
   return value
 }

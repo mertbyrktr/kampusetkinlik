@@ -1,4 +1,4 @@
-# Kampüs Etkinlikleri API · Sprint 10
+# Kampüs Etkinlikleri API · Sprint 11
 
 Ahmet Mert Bayraktar · **2321032070**
 
@@ -78,3 +78,7 @@ Postman’de [Sprint 10 koleksiyonunu](requests/kampus-api.json) içe aktar. See
 ```sh
 npx newman run requests/kampus-api.json
 ```
+
+## Sprint 11 · CORS
+
+`backend/.env` içinde `CORS_ORIGIN` frontend origin adresi olmalıdır. Örnek: `http://localhost:5173`. Sonunda `/` kullanma. Eşleşmeyen origin için CORS izni verilmez; ayar eksikse de izin kapalıdır. Postman ve sunucudan yapılan isteklerde tarayıcı CORS kontrolü uygulanmaz.

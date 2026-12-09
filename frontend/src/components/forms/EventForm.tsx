@@ -1,12 +1,13 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
 import type { Category, EventFormData, EventFormErrors } from '../../types/campus-event'
+import { errorMessage } from '../../api/client'
 import { validateEvent } from '../../utils/validate-event'
 
 interface EventFormProps {
   initialData: EventFormData
   submitText: string
-  onSubmit: (data: EventFormData) => void
+  onSubmit: (data: EventFormData) => Promise<void>
 }
 
 const categories: Category[] = ['Seminer', 'Atölye', 'Söyleşi', 'Yarışma']
@@ -15,19 +16,30 @@ function EventForm({ initialData, submitText, onSubmit }: EventFormProps) {
   const [data, setData] = useState<EventFormData>(initialData)
   const [errors, setErrors] = useState<EventFormErrors>({})
 
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState('')
+  const pending = useRef(false)
+
   function handleChange(e: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) {
     setData({ ...data, [e.target.name]: e.target.value })
   }
 
-  function handleSubmit(e: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
+    if (pending.current) return
     const found = validateEvent(data)
     setErrors(found)
-    if (Object.keys(found).length === 0) onSubmit(data)
+    if (Object.keys(found).length > 0) return
+    pending.current = true
+    setSubmitting(true)
+    setError('')
+    try { await onSubmit(data) } catch (err) { setError(errorMessage(err)) }
+    finally { pending.current = false; setSubmitting(false) }
   }
 
   return (
     <form className="form" noValidate onSubmit={handleSubmit}>
+      {error && <p className="form-mesaj form-mesaj--hata" role="alert">{error}</p>}
       <p>
         <label htmlFor="title">Etkinlik Adı</label>
         <input id="title" name="title" maxLength={80} value={data.title} onChange={handleChange}
@@ -72,11 +84,11 @@ function EventForm({ initialData, submitText, onSubmit }: EventFormProps) {
       </p>
       <p>
         <label htmlFor="description">Açıklama</label>
-        <textarea id="description" name="description" rows={5} value={data.description} onChange={handleChange}
+        <textarea id="description" name="description" rows={5} maxLength={500} value={data.description} onChange={handleChange}
           aria-invalid={errors.description ? true : undefined} aria-describedby={errors.description ? 'description-error' : undefined} />
         {errors.description && <span id="description-error" className="form-hata">{errors.description}</span>}
       </p>
-      <button type="submit">{submitText}</button>
+      <button type="submit" disabled={submitting}>{submitting ? 'Gönderiliyor…' : submitText}</button>
     </form>
   )
 }
