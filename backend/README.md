@@ -82,3 +82,7 @@ npx newman run requests/kampus-api.json
 ## Sprint 11 · CORS
 
 `backend/.env` içinde `CORS_ORIGIN` frontend origin adresi olmalıdır. Örnek: `http://localhost:5173`. Sonunda `/` kullanma. Eşleşmeyen origin için CORS izni verilmez; ayar eksikse de izin kapalıdır. Postman ve sunucudan yapılan isteklerde tarayıcı CORS kontrolü uygulanmaz.
+
+## Vercel API
+
+Repo kökündeki `api/index.js`, `src/deployment-app.js` uygulamasını dışa aktarır. Canlı uçlar `/api` öneki kullanır; yerel `npm start` yolları değişmez. `src/config/api-runtime.js` MongoDB ve kullanıcı indekslerini ilk istekte hazırlar; eşzamanlı istekler aynı başlangıç işlemini bekler. Başlangıç hatası genel bir 503 yanıtı üretir ve sonraki istekte yeniden denenir. Kök README’deki ortam değişkenleri ve Vercel Root Directory ayarları gereklidir.

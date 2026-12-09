@@ -31,4 +31,6 @@ npm run dev
 
 ## Vercel
 
-Root Directory `frontend`, Build Command `npm run build`, Output Directory `dist`. `VITE_API_BASE_URL` yayımlanmış API adresi olarak ayarlanmalı, backend `CORS_ORIGIN` Vercel origin adresi olmalıdır.
+Birleşik frontend/API dağıtımı repo kökündeki `vercel.json` ile yapılır. Vercel Root Directory repo kökü, Framework Preset Other olmalıdır. Production’da `VITE_API_BASE_URL=/api` tanımlanır. Sunucu sırları ve diğer ayarlar için [ana README](../README.md#vercel).
+
+`frontend/vercel.json` yalnızca frontend’in ayrı bir proje olarak yayımlandığı eski düzen içindir. Birleşik projede kök yapılandırma kullanılır. Üretim derlemesi API adresi eksikse durur.

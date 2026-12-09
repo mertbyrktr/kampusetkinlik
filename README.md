@@ -91,14 +91,29 @@ Frontend'i başlatmadan önce `cd frontend` ve `cp -n .env.example .env` çalı�
 - API tarihleri `GG-AA-YYYY`, tarih kutuları `YYYY-AA-GG` kullanır; dönüşüm servis ve düzenleme formunda yapılır.
 - Backend CORS yalnızca `CORS_ORIGIN` ile eşleşen tarayıcı origin’ine izin verir.
 
-Kontrol: `frontend` içinde `npm install`, `npm run build`, `npm run lint`; ayrı test MongoDB’si çalışırken `backend` içinde `npm test`. Sprint 11 geliştirme ortamında ağ ve port kısıtları nedeniyle canlı entegrasyon testleri tamamlanamamıştır.
+Kontrol: `frontend` içinde `npm ci`, `npm run build`, `npm run lint`; ayrı test MongoDB’si çalışırken `backend` içinde `npm test`. Sprint 11’in GitHub sürümünde 18 backend testi ve gerçek tarayıcı kontrolleri geçti. Vercel giriş noktası için repo kökünde `npm run test:deployment` çalıştırılır. Yeni Vercel dağıtımı ayrıca canlı API üzerinden kontrol edilmelidir.
 
 Şifre yenileme sayfası önceki sprintin demosudur; backend şifre yenileme endpoint’i sağlamaz.
 
 ## Vercel
 
-Root Directory: `frontend`, Framework Preset: `Vite`, Build Command: `npm run build`, Output Directory: `dist`. `frontend/vercel.json` alt adreslerin doğrudan açılması ve yenilenmesi için SPA yönlendirmesini içerir.
+Frontend ve API aynı Vercel projesinde yayımlanır. Dashboard’daki **Root Directory** repo kökü olmalı: önceki `frontend` değerini kaldır. Framework Preset **Other** olmalı. Kök `vercel.json`, iki klasörün bağımlılıklarını kurar, frontend’i derler ve `frontend/dist` dosyalarını yayımlar. Dashboard’da eski build/output override’ları varsa kaldır.
 
-Vercel ortamına `VITE_API_BASE_URL` eklenmeli; backend’in `CORS_ORIGIN` değeri yayımlanan frontend adresi olmalıdır. Sprint 11 teslimi GitHub kaynak kodudur; canlı kullanım için erişilebilir backend gerekir.
+Production ortam değişkenleri:
+
+| Anahtar | Değer |
+| --- | --- |
+| `VITE_API_BASE_URL` | `/api` |
+| `MONGODB_URI` | Atlas bağlantı adresi; yalnızca sunucuda saklanır |
+| `JWT_SECRET` | Güçlü rastgele anahtar; yalnızca sunucuda saklanır |
+| `JWT_EXPIRES_IN` | `1h` |
+| `CORS_ORIGIN` | `https://ahmetmertbayraktar-frontend.vercel.app` |
+| `NODEJS_HELPERS` | `0` — HTTP gövdesini Express ayrıştırır |
+
+Ortam değişkenlerini ayarladıktan sonra yeniden deploy et. `VITE_API_BASE_URL` derleme sırasında zorunludur; API adresi eksik bir build yayımlanmaz. Secret değerlerini `VITE_` önekiyle tanımlama ve repoya ekleme.
+
+`api/index.js`, mevcut Express API’sini `/api` altında çalıştırır. Örneğin canlı health adresi `/api/health`, etkinlikler `/api/events` olur. SPA yönlendirmesi `/api` yollarını yutmaz. MongoDB bağlantısı aynı sunucu örneğindeki istekler arasında paylaşılır; başarısız başlangıç sonraki istekte tekrar denenir. Yerelde `backend` API yolları `/health`, `/events`, `/auth` olarak kalır.
+
+Atlas erişim kuralları Vercel sunucularından bağlantıya izin vermelidir. Üretimde otomatik seed çalışmaz; mevcut veri silinmez.
 
 Önceki sprintler `sprint1/`, `sprint2/` ve `sprint3/` klasörlerinde korunmuştur. Güncel dosya yapısı için [frontend README](frontend/README.md).
